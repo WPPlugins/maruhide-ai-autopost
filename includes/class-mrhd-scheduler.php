@@ -78,21 +78,43 @@ class MRHD_Scheduler {
 	 * @return void
 	 */
 	public function run_sweep() {
+		$s       = mrhd_get_settings();
 		$now_gmt = current_time( 'mysql', true ); // GMT。
-		$ids     = get_posts(
-			array(
-				'post_status'      => 'future',
-				'numberposts'      => 50,
-				'fields'           => 'ids',
-				'suppress_filters' => true,
-			)
+		$query   = array(
+			'post_status'      => 'future',
+			'numberposts'      => 100,
+			'orderby'          => 'date',
+			'order'            => 'ASC',
+			'fields'           => 'ids',
+			'date_query'       => array(
+				array(
+					'column'    => 'post_date_gmt',
+					'before'    => $now_gmt,
+					'inclusive' => true,
+				),
+			),
 		);
+		// 対象範囲：既定は従来どおりサイト内の全投稿。「own」なら本プラグインが作成した投稿だけ。
+		if ( 'own' === $s['sweep_scope'] ) {
+			$query['meta_key']   = MRHD_Generator::META_GENERATED; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			$query['meta_value'] = '1'; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		}
+
+		// 公開すると future から外れるため、同じ条件で取り直して滞留が無くなるまで処理する（1回の実行で最大1,000件）。
 		$count = 0;
-		foreach ( (array) $ids as $id ) {
-			$gmt = get_post_field( 'post_date_gmt', $id );
-			if ( $gmt && '0000-00-00 00:00:00' !== $gmt && $gmt <= $now_gmt ) {
-				wp_publish_post( $id );
-				++$count;
+		for ( $round = 0; $round < 10; $round++ ) {
+			$ids       = get_posts( $query );
+			$published = 0;
+			foreach ( (array) $ids as $id ) {
+				$gmt = get_post_field( 'post_date_gmt', $id );
+				if ( $gmt && '0000-00-00 00:00:00' !== $gmt && $gmt <= $now_gmt ) {
+					wp_publish_post( $id );
+					++$published;
+				}
+			}
+			$count += $published;
+			if ( 0 === $published || count( (array) $ids ) < $query['numberposts'] ) {
+				break;
 			}
 		}
 		if ( $count > 0 ) {

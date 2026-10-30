@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Maruhide Postkeeper - AI Auto-Post & Recovery
  * Description:       AIで記事を生成し、予約投稿・失敗自動リトライ・投稿漏れ自動publishまで「運用」を自動化するプラグイン（BYOK / Bring Your Own Key）。すべての機能を無料で利用できます。
- * Version:           0.5.0
+ * Version:           0.6.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            マルヒデ開発部
@@ -16,8 +16,9 @@
  * ── 開発メモ ──────────────────────────────────────────────
  * BYOK：利用者自身の Claude / OpenAI APIキーを利用者WP内に保存し、マルヒデはキーを預からない。
  * 規約遵守（2026-07-02 一次確認）：AI開示ラベリング＝既定ON／下書きレビューモード＝既定ON。
- * M2：毎日自動生成・指数バックオフ自動リトライ・投稿漏れ自動publishスイーパー・重複KWローテ・予約投稿。
- * すべての機能は無料・完全動作（ライセンスによる機能制限なし）。アイキャッチ自動生成を同梱。
+ * M2：毎日自動生成・自動リトライ（最大3回）・投稿漏れ自動publishスイーパー・重複KWローテ・予約投稿。
+ * 0.6.0：出力上限での途中終了を失敗扱いに／思考ブロック対応／WordPress AI Client（7.0+）対応／スイーパー対象範囲。
+ * すべての機能は無料で動作する（ライセンスによる機能制限なし）。アイキャッチ自動生成を同梱。
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -25,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /* 定数 */
-define( 'MRHD_VERSION', '0.5.0' );
+define( 'MRHD_VERSION', '0.6.0' );
 define( 'MRHD_PLUGIN_FILE', __FILE__ );
 define( 'MRHD_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MRHD_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -46,9 +47,9 @@ require_once MRHD_PLUGIN_DIR . 'includes/class-mrhd-scheduler.php';
  */
 function mrhd_default_settings() {
 	return array(
-		'provider'         => 'anthropic', // anthropic | openai
+		'provider'         => 'anthropic', // anthropic | openai | wp_ai（WordPress 7.0+ の AI Client）
 		'api_key'          => '',          // BYOK：利用者のキー（マルヒデは受け取らない）
-		'model'            => 'claude-opus-4-8',
+		'model'            => 'claude-sonnet-5-5',
 		'keywords'         => '',
 		'post_time'        => '20:00',
 		'cta'              => '',
@@ -57,6 +58,7 @@ function mrhd_default_settings() {
 		'review_mode'      => 1, // 下書き/レビュー投稿モード（既定ON・human-in-the-loop）
 		'auto_enabled'     => 0, // 毎日自動生成（既定OFF）
 		'schedule_publish' => 0, // 予約公開（レビューモードOFF時）
+		'sweep_scope'      => 'all', // 投稿漏れスイーパーの対象：all（サイト内の全投稿・従来どおり）| own（本プラグイン作成分のみ）
 	);
 }
 

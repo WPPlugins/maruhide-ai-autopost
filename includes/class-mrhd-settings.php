@@ -80,6 +80,7 @@ class MRHD_Settings {
 		add_settings_section( 'mrhd_section_auto', __( '自動化', 'maruhide-ai-autopost' ), array( $this, 'section_auto' ), self::PAGE );
 		add_settings_field( 'auto_enabled', __( '毎日自動生成', 'maruhide-ai-autopost' ), array( $this, 'field_auto_enabled' ), self::PAGE, 'mrhd_section_auto' );
 		add_settings_field( 'schedule_publish', __( '予約公開', 'maruhide-ai-autopost' ), array( $this, 'field_schedule_publish' ), self::PAGE, 'mrhd_section_auto' );
+		add_settings_field( 'sweep_scope', __( '投稿漏れの自動公開', 'maruhide-ai-autopost' ), array( $this, 'field_sweep_scope' ), self::PAGE, 'mrhd_section_auto' );
 	}
 
 	/**
@@ -92,7 +93,7 @@ class MRHD_Settings {
 		$current = mrhd_get_settings();
 		$out     = mrhd_default_settings();
 
-		$out['provider'] = ( isset( $input['provider'] ) && in_array( $input['provider'], array( 'anthropic', 'openai' ), true ) )
+		$out['provider'] = ( isset( $input['provider'] ) && in_array( $input['provider'], array( 'anthropic', 'openai', 'wp_ai' ), true ) )
 			? $input['provider']
 			: $current['provider'];
 
@@ -116,6 +117,7 @@ class MRHD_Settings {
 		$out['auto_enabled']     = empty( $input['auto_enabled'] ) ? 0 : 1;
 		$out['schedule_publish'] = empty( $input['schedule_publish'] ) ? 0 : 1;
 		$out['eyecatch_enabled'] = empty( $input['eyecatch_enabled'] ) ? 0 : 1;
+		$out['sweep_scope']      = ( isset( $input['sweep_scope'] ) && 'own' === $input['sweep_scope'] ) ? 'own' : 'all';
 
 		return $out;
 	}
@@ -157,7 +159,13 @@ class MRHD_Settings {
 		<select name="<?php echo esc_attr( MRHD_OPTION_KEY ); ?>[provider]">
 			<option value="anthropic" <?php selected( $s['provider'], 'anthropic' ); ?>>Anthropic (Claude)</option>
 			<option value="openai" <?php selected( $s['provider'], 'openai' ); ?>>OpenAI</option>
+			<?php if ( MRHD_API_Client::wp_ai_available() || 'wp_ai' === $s['provider'] ) : ?>
+				<option value="wp_ai" <?php selected( $s['provider'], 'wp_ai' ); ?>><?php esc_html_e( 'WordPress AI（設定 > コネクタ のプロバイダを使用）', 'maruhide-ai-autopost' ); ?></option>
+			<?php endif; ?>
 		</select>
+		<?php if ( MRHD_API_Client::wp_ai_available() ) : ?>
+			<p class="description"><?php esc_html_e( 'WordPress AI を選ぶと、WordPress 本体の「設定 > コネクタ」に登録したAIプロバイダで生成します（このページのAPIキー・モデルは使いません）。', 'maruhide-ai-autopost' ); ?></p>
+		<?php endif; ?>
 		<?php
 	}
 
@@ -197,6 +205,7 @@ class MRHD_Settings {
 			esc_attr( MRHD_OPTION_KEY ),
 			esc_attr( $s['model'] )
 		);
+		echo '<p class="description">' . esc_html__( '例：Anthropic なら claude-sonnet-5-5 / claude-opus-5-5、OpenAI なら各社の現行モデル名。モデルは各社の都合で提供終了することがあるため、生成ログに「モデル名が見つかりません」と出たら現行モデルに変更してください。', 'maruhide-ai-autopost' ) . '</p>';
 	}
 
 	/**
@@ -293,7 +302,7 @@ class MRHD_Settings {
 			<input type="checkbox" name="<?php echo esc_attr( MRHD_OPTION_KEY ); ?>[eyecatch_enabled]" value="1" <?php checked( $s['eyecatch_enabled'], 1 ); ?> />
 			<?php esc_html_e( '記事にアイキャッチ画像を自動生成する（サーバにGDが必要）', 'maruhide-ai-autopost' ); ?>
 		</label>
-		<p class="description"><?php esc_html_e( '日本語タイトルを画像に描画するには assets/font.ttf に日本語フォントを配置してください（未配置なら無地カード）。', 'maruhide-ai-autopost' ); ?></p>
+		<p class="description"><?php esc_html_e( '日本語フォント（BIZ UDゴシック）を同梱しているため、日本語タイトルをそのまま画像に描画します。', 'maruhide-ai-autopost' ); ?></p>
 		<?php
 	}
 
@@ -325,6 +334,22 @@ class MRHD_Settings {
 			<?php esc_html_e( '（レビューモードOFF時）即時公開せず、投稿時刻に予約公開する', 'maruhide-ai-autopost' ); ?>
 		</label>
 		<p class="description"><?php esc_html_e( 'レビューモードがONの場合は常に下書き保存が優先されます。', 'maruhide-ai-autopost' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * 投稿漏れスイーパーの対象範囲。
+	 *
+	 * @return void
+	 */
+	public function field_sweep_scope() {
+		$s = mrhd_get_settings();
+		?>
+		<select name="<?php echo esc_attr( MRHD_OPTION_KEY ); ?>[sweep_scope]">
+			<option value="all" <?php selected( $s['sweep_scope'], 'all' ); ?>><?php esc_html_e( 'サイト内のすべての投稿（予約時刻を過ぎても公開されていないもの）', 'maruhide-ai-autopost' ); ?></option>
+			<option value="own" <?php selected( $s['sweep_scope'], 'own' ); ?>><?php esc_html_e( 'このプラグインが作成した投稿だけ', 'maruhide-ai-autopost' ); ?></option>
+		</select>
+		<p class="description"><?php esc_html_e( '1時間ごとに、予約時刻を過ぎても「予約済み」のまま残った投稿を公開します。他の予約投稿プラグインと併用する場合は「このプラグインが作成した投稿だけ」を選んでください（0.6.0 より前に作成した投稿は対象外になります）。', 'maruhide-ai-autopost' ); ?></p>
 		<?php
 	}
 

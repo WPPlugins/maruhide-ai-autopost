@@ -3,7 +3,7 @@
  * 生成オーケストレーション（M2）。
  *
  * フロー：キーワード（ローテーション）→ プロンプト → 非同期ジョブ → API生成
- *   → 失敗なら指数バックオフで自動リトライ → 検証 → 本文組立 → wp_insert_post（draft/publish/future）→ ログ。
+ *   → 一時的な失敗なら間隔を空けて自動リトライ（最大3回）→ 検証 → 本文組立 → wp_insert_post（draft/publish/future）→ ログ。
  * 非同期は Action Scheduler があれば優先、無ければ WP-Cron 単発にフォールバック。
  *
  * @package Maruhide_AI_AutoPost
@@ -23,6 +23,9 @@ class MRHD_Generator {
 
 	/** 生成の最大試行回数（初回＋リトライ）。 */
 	const MAX_ATTEMPTS = 3;
+
+	/** 本プラグインが作成した投稿の目印（post meta）。 */
+	const META_GENERATED = '_mrhd_generated';
 
 	/**
 	 * フック登録（管理・cron両コンテキストで必要）。
@@ -106,7 +109,7 @@ class MRHD_Generator {
 	}
 
 	/**
-	 * 非同期ワーカー本体（1〜2分かかる処理。失敗時は指数バックオフで自動リトライ）。
+	 * 非同期ワーカー本体（1〜2分かかる処理。一時的な失敗は間隔を空けて自動リトライ）。
 	 *
 	 * @param array $args {keyword, attempt, author, auto}。
 	 * @return void
@@ -128,9 +131,12 @@ class MRHD_Generator {
 		$client = new MRHD_API_Client();
 		$result = $client->generate( $s['provider'], $s['api_key'], $s['model'], $this->build_prompt( $keyword ) );
 
-		// ── 失敗時：指数バックオフで自動リトライ（3層防御の第2層） ──
+		// ── 失敗時：60秒→120秒の間隔で自動リトライ（3層防御の第2層） ──
+		// 認証・モデル名・出力上限など、再試行しても結果が変わらない失敗はリトライしない。
 		if ( is_wp_error( $result ) ) {
-			if ( $attempt < self::MAX_ATTEMPTS ) {
+			$data      = $result->get_error_data();
+			$retryable = ! ( is_array( $data ) && isset( $data['retry'] ) && false === $data['retry'] );
+			if ( $retryable && $attempt < self::MAX_ATTEMPTS ) {
 				$delay      = 60 * $attempt; // 60秒 → 120秒
 				$next       = is_array( $args ) ? $args : array();
 				$next['attempt'] = $attempt + 1;
@@ -167,6 +173,7 @@ class MRHD_Generator {
 			'post_title'   => $title,
 			'post_content' => $content,
 			'post_author'  => $this->author_id( $args ),
+			'meta_input'   => array( self::META_GENERATED => 1 ),
 		);
 
 		// 公開ステータスの決定：レビュー(既定draft) / 予約(future) / 即時(publish)。
@@ -247,7 +254,7 @@ class MRHD_Generator {
 			"- 事実・数値・制度の要件・手順は正確に書く。不確実な点は断定せず、一般的な範囲の説明にとどめる。\n" .
 			"- 読者がそのまま実行できる、具体的で誤りのない記述にする。\n" .
 			"- 冗長な言い換えや意味の重複を避け、自然で読みやすい日本語にする。\n" .
-			"- 誇張・虚偽・根拠のない断定をしない。\n\n" .
+			"- 誇張・虚偽・根拠のない断定をしない。タイトル・本文とも「完全」「絶対」「100%%」「必ず」「最強」などの誇張表現を使わない。\n\n" .
 			"出力形式（厳守）:\n" .
 			"- 1行目: 記事タイトルのみ（「タイトル:」等の接頭辞や記号を付けない）。\n" .
 			"- 2行目以降: HTML本文。見出しは <h2> / <h3>、段落は <p> を使う。<h1> は使わない（タイトルが見出しになるため）。\n" .
@@ -317,7 +324,6 @@ class MRHD_Generator {
 				'post_status'      => 'future',
 				'numberposts'      => 50,
 				'fields'           => 'ids',
-				'suppress_filters' => true,
 			)
 		);
 		foreach ( (array) $ids as $id ) {
