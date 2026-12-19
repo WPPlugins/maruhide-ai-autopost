@@ -377,6 +377,13 @@ class MRHD_Settings {
 				?>
 			</form>
 
+			<?php if ( ! defined( 'MPP_VERSION' ) ) : ?>
+				<p class="description" style="margin-top:12px;">
+					<?php esc_html_e( '曜日ごとの投稿枠と、関連記事への内部リンクの自動挿入は、別売りの有料アドオン「Maruhide Postkeeper Pro」でできます。この無料版の機能は、すべてそのまま無料で使えます。', 'maruhide-ai-autopost' ); ?>
+					<a href="https://maruhide.online/postkeeper-pro/?utm_source=wp-plugin&amp;utm_medium=settings&amp;utm_campaign=postkeeper-free" target="_blank" rel="noopener noreferrer"><?php esc_html_e( '有料アドオンの詳細', 'maruhide-ai-autopost' ); ?></a>
+				</p>
+			<?php endif; ?>
+
 			<hr />
 			<h2><?php esc_html_e( '手動生成（テスト）', 'maruhide-ai-autopost' ); ?></h2>
 			<?php

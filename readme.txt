@@ -2,9 +2,9 @@
 Contributors: maruhidedev
 Tags: ai, auto-post, scheduled-posts, content-generator, automation
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,7 +60,10 @@ No article content or API keys are ever sent to the plugin author's own servers.
 == Frequently Asked Questions ==
 
 = Is this plugin free? =
-Yes. Every feature — manual and daily generation, auto-retry, missed-publish recovery, scheduled publishing, and the eyecatch generator — is free to use. There is no paid tier, license key or usage limit in the plugin. You only pay your own AI provider for generation.
+Yes. Every feature — manual and daily generation, auto-retry, missed-publish recovery, scheduled publishing, and the eyecatch generator — is free to use. This plugin has no license key, usage limit or locked feature. You only pay your own AI provider for generation.
+
+= Is there a paid version? =
+There is an optional, separately sold add-on, "Maruhide Postkeeper Pro" (custom posting slots per weekday and automatic related-post internal links). It is not required: every feature of this free plugin keeps working without it. Details: https://maruhide.online/postkeeper-pro/
 
 = Which languages are articles written in? =
 Japanese only. The built-in prompt is written for Japanese articles (about 2,000+ characters with H2/H3 headings). Other languages are not supported yet.
@@ -111,6 +114,11 @@ Check the generation log on the settings page. Common reasons: the API key or bi
 
 == Changelog ==
 
+= 0.6.1 - 2026-12-20 =
+* The settings page shows one line about the optional paid add-on, with a link. It is hidden when the add-on is active. No feature of this plugin was changed or limited.
+* FAQ: added "Is there a paid version?".
+* Tested up to WordPress 7.2.
+
 = 0.6.0 - 2026-10-30 =
 * Articles that stop at the AI's output limit are no longer saved; the reason is logged. Output limit raised to 16,000 tokens and request timeout to 300 seconds.
 * Fixed: responses that start with a "thinking" block (current Claude models) were treated as empty.
@@ -136,6 +144,9 @@ Check the generation log on the settings page. Common reasons: the API key or bi
 * Initial scaffold: settings screen (BYOK / content / compliance).
 
 == Upgrade Notice ==
+
+= 0.6.1 =
+Adds one information line about the optional paid add-on on the settings page. No change to features.
 
 = 0.6.0 =
 Prevents cut-off articles from being saved and fixes empty responses with current Claude models. Adds WordPress AI (7.0+) support.

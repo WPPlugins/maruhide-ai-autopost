@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Maruhide Postkeeper - AI Auto-Post & Recovery
  * Description:       AIで記事を生成し、予約投稿・失敗自動リトライ・投稿漏れ自動publishまで「運用」を自動化するプラグイン（BYOK / Bring Your Own Key）。すべての機能を無料で利用できます。
- * Version:           0.6.0
+ * Version:           0.6.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            マルヒデ開発部
@@ -26,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /* 定数 */
-define( 'MRHD_VERSION', '0.6.0' );
+define( 'MRHD_VERSION', '0.6.1' );
 define( 'MRHD_PLUGIN_FILE', __FILE__ );
 define( 'MRHD_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MRHD_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
